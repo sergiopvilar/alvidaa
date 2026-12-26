@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="240" viewBox="0 0 560 240">
+  <text x="352" y="172" text-anchor="end" font-family="Inter Variable, Inter" font-weight="700" font-size="176" letter-spacing="-8" fill="#ffffff">ple</text>
+  <g transform="translate(350 76) scale(1.778)">
+    <polygon points="40,0 60,0 40,27 60,54 40,54 20,27" fill="#ffffff"/>
+    <polygon points="0,0 20,0 40,27 20,54 0,54 20,27" fill="#ebaf00"/>
+  </g>
+</svg>

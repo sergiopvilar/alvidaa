@@ -1449,6 +1449,72 @@ int main(int argc, char** argv) {
         close(afd); close(sfd);
     }
 
+    // 14. Quatro theme: pt-BR Home, bundled brand tiles, favorites ahead of the Apps door.
+    {
+        const std::string sdir = state_root + "/quatro";
+        assert(mkdir(sdir.c_str(), 0700) == 0);
+        std::ofstream(sdir + "/alvidaa-prefs.json") << R"({"alvidaa_theme":"quatro","alvidaa_favorites":["42","43"]})";
+        assert(chmod((sdir + "/alvidaa-prefs.json").c_str(), 0600) == 0);
+        int afd = open(assets_dir.c_str(), O_RDONLY | O_DIRECTORY);
+        int sfd = open(sdir.c_str(), O_RDONLY | O_DIRECTORY);
+        struct Ctx {
+            std::string spoken;
+            Action last_action = Settings;
+            std::string last_id;
+            int calls = 0;
+        } ctx;
+        Hooks hooks;
+        hooks.context = &ctx;
+        hooks.announce = [](void* p, const std::string& text) { static_cast<Ctx*>(p)->spoken = text; };
+        hooks.action = [](void* p, Action a, const std::string& id, bool) {
+            auto* c = static_cast<Ctx*>(p);
+            c->last_action = a;
+            c->last_id = id;
+            ++c->calls;
+            return true;
+        };
+        uint64_t now = 20000;
+        const int64_t wall = 1796216700000LL;  // Wednesday 2026-12-02 13:05 UTC
+        Shell ui(afd, sfd, hooks);
+        ui.resume(now, wall);
+        assert(ui.catalog(R"({"apps":[{"id":"42","name":"Plex","launchable":true},{"id":"43","name":"YouTube","launchable":true},{"id":"44","name":"Other","launchable":true}],"inputs":[{"id":"HDMI1","name":"HDMI 1","deviceName":"PlayStation 5","connected":true}]})"));
+        assert(ui.status().find("\"theme\":\"quatro\"") != std::string::npos);
+        assert(ui.render());
+        assert(has_text("BOA TARDE"));
+        assert(has_text("13:05"));
+        assert(has_text("QUARTA-FEIRA, 2 DE DEZEMBRO"));
+        assert(has_text_substr("Sinal ao vivo"));
+        assert(has_text_substr("OK para trocar"));
+        assert(has_image("quatro_plex") && has_image("quatro_youtube") && has_image("quatro_apps"));
+        assert(!has_image("wallpaper_fjord") && !has_image("hw_door-apps"));
+        bool glow = false;
+        for (const auto& im : g_images) glow = glow || im.key == "quatro_glow";
+        assert(glow);
+
+        // Favorites lead the band; Apps and the two settings doors follow.
+        tap(ui, Down, now);
+        assert(ctx.spoken == "Plex");
+        assert(ui.render());
+        assert(has_text("Plex") && has_text("Favorito fixado  ·  OK para abrir"));
+        tap(ui, Right, now);
+        assert(ctx.spoken == "YouTube");
+        tap(ui, Right, now);
+        assert(ctx.spoken == "Apps");
+        assert(ui.render());
+        assert(has_text("Todos os apps") && has_text("3 apps instalados  ·  OK para abrir"));
+        tap(ui, Right, now);
+        assert(ctx.spoken == "TV settings");
+        tap(ui, Right, now);
+        assert(ctx.spoken == "Home settings");
+        assert(ui.render());
+        assert(has_text("Ajustes do launcher"));
+        for (int i = 0; i < 4; ++i) tap(ui, Left, now);
+        assert(ctx.spoken == "Plex");
+        tap(ui, Select, now);
+        assert(ctx.calls == 1 && ctx.last_action == Launch && ctx.last_id == "42");
+        close(afd); close(sfd);
+    }
+
     std::cout << "parity tests passed\n";
     return 0;
 }

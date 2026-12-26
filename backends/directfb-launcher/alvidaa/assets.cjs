@@ -30,6 +30,11 @@ function prepareAssets(directory,{catalog,artRoot}={}){
  for(const file of fs.readdirSync(pngDir).filter(n=>n.endsWith('.png')).sort()){
   execFileSync(path.join(directory,'image-asset'),['--compress',path.join(pngDir,file),path.join(directory,'hw_'+path.basename(file,'.png')+'.rgba'),'260','176'],{timeout:5000});
  }
+ const quatroDir=path.join(__dirname,'themes/quatro');
+ for(const file of fs.readdirSync(quatroDir).filter(n=>n.endsWith('.png')).sort()){
+  const head=fs.readFileSync(path.join(quatroDir,file)).subarray(0,24); // PNG IHDR: keep the authored size, never upscale
+  execFileSync(path.join(directory,'image-asset'),['--compress',path.join(quatroDir,file),path.join(directory,'quatro_'+path.basename(file,'.png')+'.rgba'),String(head.readUInt32BE(16)),String(head.readUInt32BE(20))],{timeout:5000});
+ }
  fs.copyFileSync(path.join(root,'LICENSE'),path.join(directory,'LICENSE-alvidaa.txt'));
  fs.copyFileSync(path.join(lane3Art,'README.md'),path.join(directory,'LICENSE-device-art.txt'));
  if(catalog){

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="240" viewBox="0 0 560 240">
+  <g fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" transform="translate(28 68)">
+    <circle cx="52" cy="52" r="46"/><ellipse cx="52" cy="52" rx="19" ry="46"/>
+    <line x1="6" y1="52" x2="98" y2="52"/><path d="M15 27H89M15 77H89"/>
+  </g>
+  <text x="154" y="146" font-family="Inter Variable, Inter" font-weight="600" font-size="72" letter-spacing="-2.5" fill="#ffffff">Navegador</text>
+</svg>

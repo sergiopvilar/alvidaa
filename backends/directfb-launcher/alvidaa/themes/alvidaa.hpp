@@ -160,7 +160,7 @@ inline void drawHome(Canvas& c, const View& v) {
 }
 
 inline ThemeSpec spec() {
-  return {"alvidaa", "Alvidaa Classic", 0xff38bdf8, drawBackground, drawHome};
+  return {"alvidaa", "Alvidaa Classic", 0xff38bdf8, drawBackground, drawHome, false};
 }
 
 }  // namespace classic

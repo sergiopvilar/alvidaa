@@ -128,6 +128,8 @@ struct View {
   std::string currentArt;
   std::string artBefore;
   double artBlend = 1.0;
+  // Local wall-clock parts, for themes that format their own date or greeting.
+  int hour = 0, minute = 0, weekday = 0, day = 1, month = 0;
   const std::vector<InputView>* inputs = nullptr;
   const std::vector<ShortcutView>* shortcuts = nullptr;
   void (*addHit)(void* ctx, int x, int y, int w, int h, int index) = nullptr;
@@ -151,6 +153,9 @@ struct ThemeSpec {
   uint32_t accent;
   void (*drawBackground)(Canvas& c, const View& v);
   void (*drawHome)(Canvas& c, const View& v);
+  // Shortcuts band order: false = Apps, favorites, TV settings, Home settings;
+  // true = favorites first, then Apps and the two settings doors.
+  bool appsAfterFavorites;
 };
 
 inline void drawWallpaperBackdrop(Canvas& c, const View& v,

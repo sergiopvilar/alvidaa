@@ -11,6 +11,7 @@
 #include "deskbox.hpp"
 #include "fmtv.hpp"
 #include "minimal.hpp"
+#include "quatro.hpp"
 #include "tvos.hpp"
 #include <cstddef>
 #include <string>
@@ -26,6 +27,7 @@ inline const std::vector<ThemeSpec>& registry() {
       deskbox::spec(),
       fmtv::spec(),
       minimal::spec(),
+      quatro::spec(),
   };
   return kThemes;
 }

@@ -100,7 +100,7 @@ inline void drawHome(Canvas& c, const View& v) {
 }
 
 inline ThemeSpec spec() {
-  return {"fmtv", "Free My TV", 0xfff59e0b, drawBackground, drawHome};
+  return {"fmtv", "Free My TV", 0xfff59e0b, drawBackground, drawHome, false};
 }
 
 }  // namespace fmtv

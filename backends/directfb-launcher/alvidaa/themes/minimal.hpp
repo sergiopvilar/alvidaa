@@ -99,7 +99,7 @@ inline void drawHome(Canvas& c, const View& v) {
 }
 
 inline ThemeSpec spec() {
-  return {"minimal", "Minimal Flat", 0xfff3f4f6, drawBackground, drawHome};
+  return {"minimal", "Minimal Flat", 0xfff3f4f6, drawBackground, drawHome, false};
 }
 
 }  // namespace minimal

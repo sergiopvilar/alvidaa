@@ -399,6 +399,11 @@ def prepare_assets(
         for png_file in sorted(png_dir.glob('*.png')):
             converter.convert(png_file, output_dir / f'hw_{png_file.stem}.rgba', 260, 176)
 
+        # 5b. Quatro theme tiles, door icons and glow (pre-rendered PNGs kept at their authored size).
+        for png_file in sorted((ALVIDAA_DIR / 'themes/quatro').glob('*.png')):
+            png_w, png_h = struct.unpack('>II', png_file.read_bytes()[16:24])  # PNG IHDR
+            converter.convert(png_file, output_dir / f'quatro_{png_file.stem}.rgba', png_w, png_h)
+
         # 6. Licenses.
         write_file(output_dir / 'LICENSE-material-symbols.txt', read_upstream('symbols/LICENSE-material-symbols.txt'))
         write_file(output_dir / 'LICENSE-Free-My-TV.txt', (UPSTREAM_DIR.parent / 'LICENSE').read_bytes())

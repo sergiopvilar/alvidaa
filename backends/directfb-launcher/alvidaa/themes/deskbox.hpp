@@ -151,7 +151,7 @@ inline void drawHome(Canvas& c, const View& v) {
 }
 
 inline ThemeSpec spec() {
-  return {"deskbox", "Deskbox Console", 0xff38bdf8, drawBackground, drawHome};
+  return {"deskbox", "Deskbox Console", 0xff38bdf8, drawBackground, drawHome, false};
 }
 
 }  // namespace deskbox

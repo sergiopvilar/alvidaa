@@ -301,7 +301,8 @@ def main(argv: list[str] | None = None) -> int:
         obj = build_dir / (name.replace('/', '-') + '.o')
         command = [str(bin_dir / (triple + ('-g++' if cpp else '-gcc')))] + common + ['-DALVIDAA_FMTV', '-D_POSIX_C_SOURCE=200809L', '-Wall', '-Wextra', '-Werror']
         if args.native_ui:
-            command += ['-DALVIDAA_NATIVE_UI']
+            # Fresh installs start on the Quatro Home; a saved alvidaa_theme preference still wins.
+            command += ['-DALVIDAA_NATIVE_UI', '-DALVIDAA_DEFAULT_THEME="quatro"']
         command += cxx + ['-std=gnu++11'] if cpp else ['-std=c11']
         if name == 'runtime_compat/cxa_call_terminate.cpp' and gnu_abi is not None:
             command += ['-I' + str(gnu_abi)]

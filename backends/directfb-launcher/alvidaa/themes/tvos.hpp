@@ -136,7 +136,7 @@ inline void drawHome(Canvas& c, const View& v) {
 }
 
 inline ThemeSpec spec() {
-  return {"tvos", "tvOS Home", 0xfff3f4f6, drawBackground, drawHome};
+  return {"tvos", "tvOS Home", 0xfff3f4f6, drawBackground, drawHome, false};
 }
 
 }  // namespace tvos
