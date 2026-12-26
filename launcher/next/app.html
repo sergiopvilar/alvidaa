@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Home</title>
+<title>Início</title>
 <style>
   html, body { margin: 0; padding: 0; background: #07080c; overflow: hidden; height: 100%; }
   canvas { display: block; width: 100%; height: 100%; }
@@ -143,7 +143,7 @@ function cancelAutoSwitch() {
   if (S.autoSwitchAt) {
     S.autoSwitchAt = 0;
     S.autoSwitchId = null;
-    S.toast = "auto-switch cancelled";
+    S.toast = "troca automática cancelada";
     S.toastUntil = Date.now() + 1800;
     draw();
   }
@@ -192,7 +192,7 @@ function connect() {
       clampFocus(); draw();
     } else if (typeof m.ok === "boolean" && S.busy) {
       S.busy = false;
-      S.toast = m.ok ? "opening…" : (m.error || "could not open");
+      S.toast = m.ok ? "abrindo…" : (m.error || "não foi possível abrir");
       S.toastUntil = Date.now() + 2500;
       draw();
     }
@@ -202,7 +202,7 @@ function connect() {
     if (S.autoSwitchAt) cancelAutoSwitch();
     if (S.busy) {
       S.busy = false;
-      S.toast = "connection lost";
+      S.toast = "conexão perdida";
       S.toastUntil = Date.now() + 2500;
     }
     scheduleReconnect(); draw();
@@ -221,7 +221,7 @@ function send(obj) {
 function act(type, val) {
   if (S.busy) return;
   if (!send({ t: type === "launch" ? "launch" : "source", name: val, id: val })) {
-    S.toast = "server offline - reconnecting";
+    S.toast = "servidor offline - reconectando";
     S.toastUntil = Date.now() + 2500;
     draw();
     return;
@@ -264,12 +264,12 @@ function left() { return 56; }
 function items(row) {
   if (row === 0) {
     return (S.sources || []).map(function (s) {
-      return { label: s.name || s.id, sub: s.signal ? "signal" : "no signal",
+      return { label: s.name || s.id, sub: s.signal ? "com sinal" : "sem sinal",
                signal: s.signal, glyph: s.glyph || "", val: s.id };
     });
   }
   var out = (S.apps || []).map(function (a) {
-    return { label: a.name, sub: "", icon: a.icon, val: a.name };
+    return { label: a.name, sub: "", icon: a.icon, val: a.appId || a.name };
   });
   var scs = S.shortcuts || [];
   for (var i = 0; i < scs.length; i++) {
@@ -424,7 +424,7 @@ function drawTile(x, y, focused, it, hotkeyNum) {
 
     ctx.font = F.small;
     ctx.fillStyle = focused ? "#ffffff" : "#94a3b8";
-    ctx.fillText("INSTALL AS APP", x + tileW() / 2, y + tileH() - 14);
+    ctx.fillText("INSTALAR COMO APP", x + tileW() / 2, y + tileH() - 14);
     ctx.textAlign = "left";
     ctx.restore();
     return;
@@ -512,7 +512,7 @@ function drawTile(x, y, focused, it, hotkeyNum) {
 
     ctx.font = "600 9px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     ctx.fillStyle = hasSig ? (focused ? "#6ee7b7" : "#34d399") : (focused ? "#94a3b8" : "#64748b");
-    ctx.fillText(hasSig ? "LIVE" : "STANDBY", dotX + 6, dotY + 3);
+    ctx.fillText(hasSig ? "AO VIVO" : "EM ESPERA", dotX + 6, dotY + 3);
   }
 
   // 6. Tile Graphic: Preloaded Icon, Custom Glyph, Hardware Display Icon, or Typographic Badge
@@ -606,18 +606,18 @@ function drawRow(idx, y, title) {
     ctx.textAlign = "right";
     ctx.font = "500 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     ctx.fillStyle = "#475569";
-    ctx.fillText((start + 1) + "–" + end + " of " + n, left() + PAGE * tileW() + (PAGE - 1) * gap(), y - 12);
+    ctx.fillText((start + 1) + "–" + end + " de " + n, left() + PAGE * tileW() + (PAGE - 1) * gap(), y - 12);
     ctx.textAlign = "left";
   }
 
   if (!S.hello && S.online) {
     ctx.font = F.mid; ctx.fillStyle = "#64748b";
-    ctx.fillText("loading…", left(), y + 44);
+    ctx.fillText("carregando…", left(), y + 44);
     return;
   }
   if (n === 0) {
     ctx.font = F.mid; ctx.fillStyle = "#475569";
-    ctx.fillText(idx === 0 ? "no inputs reported" : "no apps reported", left(), y + 44);
+    ctx.fillText(idx === 0 ? "nenhuma entrada encontrada" : "nenhum app encontrado", left(), y + 44);
     return;
   }
 
@@ -696,8 +696,8 @@ function draw() {
 
   ctx.font = "600 11px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif";
   ctx.fillStyle = "#8e9ab0";
-  var days = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
-  var mons = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+  var days = ["DOMINGO", "SEGUNDA", "TERÇA", "QUARTA", "QUINTA", "SEXTA", "SÁBADO"];
+  var mons = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
   var dateStr = days[now.getDay()] + " · " + mons[now.getMonth()] + " " + now.getDate();
   ctx.fillText(dateStr, left() + 2, 98);
 
@@ -734,7 +734,7 @@ function draw() {
 
   ctx.font = "600 10px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif";
   ctx.fillStyle = S.online ? "rgba(255, 255, 255, 0.85)" : "rgba(148, 163, 184, 0.8)";
-  ctx.fillText(S.online ? "ALVIDAA · LIVE" : (S.hello ? "RECONNECTING" : "OFFLINE"), pillX + 26, pillY + pillH / 2 + 3.5);
+  ctx.fillText(S.online ? "ALVIDAA · AO VIVO" : (S.hello ? "RECONECTANDO" : "DESCONECTADO"), pillX + 26, pillY + pillH / 2 + 3.5);
 
   var settingsSize = 34;
   var settingsX = pillX - 42;
@@ -755,17 +755,17 @@ function draw() {
   ctx.textBaseline = "alphabetic";
   HIT.push({ x: settingsX, y: settingsY, w: settingsSize, h: settingsSize, action: "settings" });
 
-  drawRow(0, 168, "INPUTS & SOURCES");
-  drawRow(1, 298, "APPS & CHANNELS");
+  drawRow(0, 168, "ENTRADAS E FONTES");
+  drawRow(1, 298, "APPS E CANAIS");
 
   if (typeof installVisible === "function" && installVisible()) {
     var iy = 434;
     ctx.font = F.label;
     ctx.fillStyle = "#64748b";
-    ctx.fillText("SYSTEM SETUP", left(), iy - 12);
+    ctx.fillText("AJUSTES DO SISTEMA", left(), iy - 12);
     var focused = (S.row === 2);
     drawTile(left(), iy, focused,
-      { label: "INSTALL AS APP", install: true, sub: "", icon: null, val: null }, 0);
+      { label: "INSTALAR COMO APP", install: true, sub: "", icon: null, val: null }, 0);
     HIT.push({ x: left(), y: iy, w: tileW(), h: tileH(), row: 2, col: 0 });
   }
 
@@ -773,7 +773,7 @@ function draw() {
   var nowMs = Date.now();
   if (S.autoSwitchAt > nowMs && S.autoSwitchId) {
     var rem = Math.max(1, Math.ceil((S.autoSwitchAt - nowMs) / 1000));
-    var msg = "Switching to " + S.autoSwitchName + " in " + rem + "s… (press any key to stay)";
+    var msg = "Trocando para " + S.autoSwitchName + " em " + rem + "s… (aperte qualquer tecla para ficar)";
     ctx.font = "500 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     var mw = ctx.measureText(msg).width;
     var bx = (W - mw) / 2 - 20, by = H - 42, bw = mw + 40, bh = 28;
@@ -803,7 +803,7 @@ function draw() {
     ctx.fillText(msg, W / 2, by + 18);
     ctx.textAlign = "left";
   } else if (nowMs < S.toastUntil && S.toast) {
-    var tmsg = S.toast === "…" ? "working…" : S.toast;
+    var tmsg = S.toast === "…" ? "processando…" : S.toast;
     ctx.font = "500 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     var tmw = ctx.measureText(tmsg).width;
     var tbx = (W - tmw) / 2 - 20, tby = H - 42, tbw = tmw + 40, tbh = 28;

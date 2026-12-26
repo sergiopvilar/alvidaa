@@ -59,3 +59,9 @@ tools/alvidaa_ipk/*.ipk
 tvcollect/
 tvroot*.out
 /pub/
+
+# editing backups and debug dumps (local only)
+*.bak
+server/applist-dump.json
+server/applist-probe.py
+*.bak*

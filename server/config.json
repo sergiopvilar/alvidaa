@@ -1,21 +1,22 @@
 {
-  "only": [],
+  "only": [
+    "Plex",
+    "YouTube",
+    "GloboPlay",
+    "TV Browser"
+  ],
   "hidden": [],
   "rename": {
-    "tv channels\u25b6": "Live TV",
-    "tv browser": "Browser"
+    "tv browser": "Navegador"
   },
   "inputs": {},
   "watcher": {
-    "enabled": false,
+    "enabled": true,
     "app": "Home",
     "interval": 3,
-    "cooldown": 6
+    "cooldown": 6,
+    "paused": false
   },
-  "shortcuts": [
-    {
-      "name": "Doom",
-      "url": "http://127.0.0.1:8770/doom"
-    }
-  ]
+  "shortcuts": [],
+  "homeView": "canvas"
 }

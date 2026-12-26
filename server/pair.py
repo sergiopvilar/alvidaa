@@ -39,6 +39,7 @@ MODERN_SALT = "h!i@s#$v%i^d&a*a"
 STANDARD_SALT = "h*i&s%e!r^v0i1c9"
 XOR_MASK = 6239759785777146216
 TV_MAC = os.environ.get("TV_MAC", "")  # TV WiFi MAC — from its SSDP descriptor (see docs/models/50A51HUV/09.01O.P0813/findings/01-mqtt-bridge.md)
+BRAND = os.environ.get("VIDAA_BRAND", "his")  # his=Hisense, tos=Toshiba
 
 
 def format_colon_mac(mac):
@@ -55,17 +56,17 @@ def creds(profile, mac=None):
         mac = mac.upper()
     ts = int(time.time())
     digest = hashlib.md5(f"{CLIENT_ID_PATTERN}${mac}".encode()).hexdigest().upper()
-    client_id = f"{mac}$his${digest[:6]}_vidaacommon_001"
+    client_id = f"{mac}${BRAND}${digest[:6]}_vidaacommon_001"
     if profile == "legacy":
         return client_id, "hisenseservice", "multimqttservice"
     if profile == "modern":
-        salt, username = MODERN_SALT, f"his${ts ^ XOR_MASK}"
+        salt, username = MODERN_SALT, f"{BRAND}${ts ^ XOR_MASK}"
     elif profile == "middle":
-        salt, username = STANDARD_SALT, f"his${ts ^ XOR_MASK}"
+        salt, username = STANDARD_SALT, f"{BRAND}${ts ^ XOR_MASK}"
     else:  # standard / remotenow
-        salt, username = STANDARD_SALT, f"his${ts}"
+        salt, username = STANDARD_SALT, f"{BRAND}${ts}"
     digit_sum = sum(int(c) for c in str(ts)) % 10
-    salt_hash = hashlib.md5(f"his{digit_sum}{salt}".encode()).hexdigest().upper()
+    salt_hash = hashlib.md5(f"{BRAND}{digit_sum}{salt}".encode()).hexdigest().upper()
     password = hashlib.md5(f"{ts}${salt_hash[:6]}".encode()).hexdigest().upper()
     return client_id, username, password
 

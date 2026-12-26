@@ -41,6 +41,7 @@ ROOT = os.path.join(HERE, "..", "launcher")
 KEYS = os.path.join(HERE, "keys")
 TOKENS_FILE = os.path.join(KEYS, "tokens.json")
 LAUNCHER_FILE = os.path.join(KEYS, "launcher.json")
+APPS_CACHE_FILE = os.path.join(KEYS, "applist-cache.json")
 CONFIG_FILE = os.path.join(HERE, "config.json")
 RECON_FILE = os.path.join(HERE, "recon-report.json")
 HOMEBREW_CATALOG_FILE = os.path.join(HERE, "..", "tools", "homebrew", "catalog.json")
@@ -50,6 +51,15 @@ HOST = sys.argv[1] if (__name__ == "__main__" and len(sys.argv) > 1) else os.env
 PORT = int(sys.argv[2]) if (__name__ == "__main__" and len(sys.argv) > 2) else 8765
 MQTT_PORT = 36669
 LEGACY_DEVICE = "VIDAALAUNCHER$normal"
+XOR_MASK = 6239759785777146216  # mesma mascara do app oficial / pair.py
+
+def fresh_username(client_id):
+    """Usuario dinamico com o horario atual (brand lido do client_id)."""
+    import time as _t
+    parts = (client_id or "").split("$")
+    brand = parts[1] if len(parts) > 1 else "his"
+    return f"{brand}${int(_t.time()) ^ XOR_MASK}"
+
 
 # paho 2.x reports MQTT 3.1.1 CONNACK codes as v5 reason codes, so the familiar
 # "rc 5" (Not authorized) surfaces as 135 and a bad password as 134. Name them
@@ -474,7 +484,7 @@ def refresh_tokens():
 
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=t["_client_id"],
                     clean_session=True, protocol=mqtt.MQTTv311)
-    c.username_pw_set(username=t["_username"], password=t["refreshtoken"])
+    c.username_pw_set(username=fresh_username(t["_client_id"]), password=t["refreshtoken"])
     c.tls_set_context(tls_context())
     c.on_connect = on_connect
     c.on_message = on_message
@@ -501,6 +511,14 @@ def refresh_tokens():
 
 # ---------------------------------------------------------------- MQTT bridge
 
+FALLBACK_APPS = [
+    {"appId": "42",  "name": "Plex",      "url": "https://app.plex.tv/tv-vidaa",            "storeType": 98},
+    {"appId": "3",   "name": "YouTube",   "url": "youtube",                                 "storeType": 98},
+    {"appId": "338", "name": "GloboPlay", "url": "https://tv.globoplay.com.br/r/index.html", "storeType": 99},
+    {"appId": "16",  "name": "TV Browser","url": "browser",                                 "storeType": 100},
+]
+
+
 class TVBridge:
     """One shared MQTT connection; publishes actions, records state pushes."""
 
@@ -515,7 +533,7 @@ class TVBridge:
         self.session = load_tokens()
         if self.session:
             self.device = self.session["_client_id"]
-            username, password = self.session["_username"], self.session.get("accesstoken", "")
+            username, password = fresh_username(self.session["_client_id"]), self.session.get("accesstoken", "")
         else:
             self.device = LEGACY_DEVICE
             username, password = "hisenseservice", "multimqttservice"
@@ -574,6 +592,12 @@ class TVBridge:
         /api/status kept claiming a live session after a drop or a kick.
         """
         self.connected.clear()
+        if self.session:
+            try:
+                self.c.username_pw_set(username=fresh_username(self.device),
+                                       password=self.session.get("accesstoken", ""))
+            except Exception:
+                pass
         rc = int(getattr(reason_code, "value", reason_code) or 0)
         if rc != 0:
             print(f"MQTT dropped (rc={rc}) — reconnecting", flush=True)
@@ -607,7 +631,7 @@ class TVBridge:
             # try one token refresh before giving up
             if self.session and refresh_tokens():
                 self.session = load_tokens()
-                self.c.username_pw_set(username=self.session["_username"],
+                self.c.username_pw_set(username=fresh_username(self.session["_client_id"]),
                                        password=self.session["accesstoken"])
                 self.c.connect(self.host, MQTT_PORT)
                 if self.connected.wait(timeout):
@@ -625,7 +649,7 @@ class TVBridge:
             if refresh_tokens():
                 t = load_tokens()
                 self.session = t
-                self.c.username_pw_set(username=t["_username"], password=t["accesstoken"])
+                self.c.username_pw_set(username=fresh_username(t["_client_id"]), password=t["accesstoken"])
                 self.c.reconnect()
                 print("recovered auth after token refresh", flush=True)
             else:
@@ -644,7 +668,10 @@ class TVBridge:
     def call(self, service, action, payload=None):
         if isinstance(payload, dict):
             payload = json.dumps(payload)
-        self.c.publish(f"/remoteapp/tv/{service}/{self.device}/actions/{action}", payload or "").wait_for_publish()
+        try:
+            self.c.publish(f"/remoteapp/tv/{service}/{self.device}/actions/{action}", payload or "").wait_for_publish()
+        except Exception as e:
+            print(f"publish falhou (MQTT fora?): {e}", flush=True)
 
     def ask(self, service, action, payload=None, want=list, timeout=6.0):
         self.q.queue.clear()
@@ -657,17 +684,36 @@ class TVBridge:
                 break
             if isinstance(p, want):
                 return p
-        raise TimeoutError(f"no answer for {service}/{action}")
+        return want()
 
     def apps_list(self):
-        # TTL cache: TV-side app installs/uninstalls propagate within a minute.
-        # Guard against transient empty lists during boot/pm churn.
+        # Lista confiavel: usa a lista ao vivo da TV quando responde (e salva em
+        # disco), senao usa o ultimo cache em disco, senao os apps fixos. E SEMPRE
+        # garante que os apps fixos estejam presentes (com IDs/launch corretos).
         if self.apps is None or time.time() - self.apps_at > 60:
-            fresh = self.ask("ui_service", "applist")
-            if fresh or not self.apps:
+            try:
+                fresh = self.ask("ui_service", "applist")
+            except Exception:
+                fresh = None
+            if fresh:
                 self.apps = fresh
                 self.apps_at = time.time()
-        return self.apps or []
+                try:
+                    with open(APPS_CACHE_FILE, "w") as f:
+                        json.dump(fresh, f)
+                except Exception:
+                    pass
+        base = self.apps
+        if not base:
+            try:
+                with open(APPS_CACHE_FILE) as f:
+                    base = json.load(f)
+            except Exception:
+                base = []
+        if not base:
+            return list(FALLBACK_APPS)
+        have = {str(a.get("appId")) for a in base}
+        return base + [a for a in FALLBACK_APPS if str(a.get("appId")) not in have]
 
     def sources_list(self):
         fresh = self.ask("ui_service", "sourcelist")
@@ -729,7 +775,10 @@ class TVBridge:
         for app in self.apps_list():
             if app_id and app.get("appId") is not None and str(app["appId"]) == app_id:
                 return self.launch_app(app)
-        return {"ok": False, "error": "App is no longer installed"}
+        for app in self.apps_list():
+            if app_id and app.get("name", "").strip().lower() == str(app_id).strip().lower():
+                return self.launch_app(app)
+        return {"ok": False, "error": "O app não está mais instalado"}
 
     def launch(self, name):
         want = name.strip().lower()
@@ -737,7 +786,7 @@ class TVBridge:
         if app is None:
             app = next((a for a in self.apps_list() if want in a.get("name", "").lower()), None)
         if app is None:
-            return {"ok": False, "error": f"app not found: {name}"}
+            return {"ok": False, "error": f"app não encontrado: {name}"}
         return self.launch_app(app)
 
     def launch_app(self, app):
@@ -749,7 +798,7 @@ class TVBridge:
             if str(s.get("sourceid")) == str(sid) or (s.get("sourcename") or "").lower() == str(sid).lower():
                 self.call("ui_service", "changesource", s)
                 return {"ok": True, "switched": s.get("displayname") or s.get("sourcename")}
-        return {"ok": False, "error": f"source not found: {sid}"}
+        return {"ok": False, "error": f"entrada não encontrada: {sid}"}
 
     def snapshot(self):
         cfg = load_config()
@@ -848,7 +897,7 @@ class TVBridge:
             if tvb is not None:
                 self.call("ui_service", "launchapp", {k: tvb[k] for k in ("appId", "name", "url", "urlType", "storeType") if k in tvb})
                 return {"ok": True, "launched": tvb.get("name"), "url": tvb.get("url")}
-            return {"ok": False, "error": "launcher app not found in applist"}
+            return {"ok": False, "error": "app do launcher não encontrado na lista"}
         self.call("ui_service", "launchapp", {k: app[k] for k in ("appId", "name", "url", "urlType", "storeType") if k in app})
         return {"ok": True, "launched": app.get("name"), "url": app.get("url")}
 
