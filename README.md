@@ -97,7 +97,7 @@ TV_MAC=<tv-wifi-mac> ./venv/bin/python pair.py <tv-ip>
 #    (If 09.60+ returns 503 appconfig, see docs/launcher/ALVIDAA-HOME-INSTALL.md)
 ```
 
-Live config lives in `server/config.json` (hide preset apps, rename tiles, toggle the watcher, or enable `"autoSwitch": true`). For an always-on Pi/systemd service, see [DEPLOY.md](docs/launcher/DEPLOY.md).
+Live config lives in `server/config.json` (hide preset apps, rename tiles, toggle the watcher, or enable `"autoSwitch": true`). For an always-on Pi/systemd service, see [DEPLOY.md](docs/launcher/DEPLOY.md). For a NAS with Docker, see [DOCKER.md](docs/launcher/DOCKER.md).
 
 </details>
 

@@ -42,7 +42,9 @@ KEYS = os.path.join(HERE, "keys")
 TOKENS_FILE = os.path.join(KEYS, "tokens.json")
 LAUNCHER_FILE = os.path.join(KEYS, "launcher.json")
 APPS_CACHE_FILE = os.path.join(KEYS, "applist-cache.json")
-CONFIG_FILE = os.path.join(HERE, "config.json")
+# realpath: in the Docker image config.json is a symlink into the data volume, and the
+# atomic save (temp file + os.replace) must land on the real file, not replace the link.
+CONFIG_FILE = os.path.realpath(os.path.join(HERE, "config.json"))
 RECON_FILE = os.path.join(HERE, "recon-report.json")
 HOMEBREW_CATALOG_FILE = os.path.join(HERE, "..", "tools", "homebrew", "catalog.json")
 CONFIG_WRITE_LOCK = threading.Lock()

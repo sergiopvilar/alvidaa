@@ -1,0 +1,25 @@
+# alvidaa launcher server on a NAS. This file works on its own, without the repo:
+# it pulls the image the `docker` workflow publishes. Set TV_IP and TV_MAC (in a
+# .env next to this file, or in the NAS's stack UI), then:
+#
+#   docker compose up -d
+#   docker exec -it alvidaa pair      # first run only: type the PIN the TV shows
+#
+# In a clone, `docker compose up -d --build` builds the image locally instead.
+# Guide: docs/launcher/DOCKER.md
+services:
+  alvidaa:
+    image: "${ALVIDAA_IMAGE:-ghcr.io/sergiopvilar/alvidaa:latest}"
+    build: .
+    container_name: alvidaa
+    restart: unless-stopped
+    environment:
+      HISENSE_HOST: "${TV_IP:?set TV_IP in .env (the TV's LAN IP)}"
+      TV_MAC: "${TV_MAC:-}"
+      VIDAA_BRAND: "${VIDAA_BRAND:-his}"
+    ports:
+      # The TV's installed "Home" app points at http://<nas-ip>:<this port>/
+      - "${ALVIDAA_PORT:-8765}:8765"
+    volumes:
+      # keys/ (client certificate + pairing tokens), config.json and the icon cache
+      - "${ALVIDAA_DATA:-./data}:/data"

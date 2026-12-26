@@ -11,6 +11,8 @@ ssh pi 'cd ~/alvidaa/server && python3 -m venv venv && ./venv/bin/pip install pa
 # unit: /etc/systemd/system/alvidaa.service -> venv/bin/python vidaa_server.py <tv-ip> 8770
 ```
 
+For a NAS or any host with Docker, use the container instead: [DOCKER.md](DOCKER.md).
+
 ## Rules
 
 - **Run only ONE server instance against a TV at a time.** The paired

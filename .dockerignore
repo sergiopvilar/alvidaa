@@ -1,0 +1,28 @@
+# The image needs only server/*.py, launcher/ and the homebrew catalog. Keep
+# everything private or heavy out of the build context: keys and tokens never
+# leave server/keys/ (AGENTS.md), and firmware/ is private operational material.
+.git
+.github
+.claude
+**/__pycache__
+**/*.pyc
+**/*.bak
+**/*.bak2
+.env
+data/
+server/keys/
+server/venv/
+server/iconcache/
+server/.host
+server/.paired
+server/.home_watch_off
+server/recon-report*.json
+server/probe-report.json
+server/applist-dump.json
+launcher/recon-captures/
+firmware/
+research/
+site/
+backends/
+bridge/
+docs/

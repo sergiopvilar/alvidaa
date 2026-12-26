@@ -65,3 +65,7 @@ tvroot*.out
 server/applist-dump.json
 server/applist-probe.py
 *.bak*
+
+# docker deployment: local environment and the data volume (keys, tokens, config)
+/.env
+/data/
