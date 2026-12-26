@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Início</title>
+<!--
+  Quatro: a four-app Home in pt-BR (Plex, YouTube, Globoplay, Navegador) for Lane 1.
+  Same websocket protocol as minimal.html. Layout: greeting/clock header, inputs as
+  top-right pills, a backdrop glow in the focused app's brand colour and a dock of wide
+  brand tiles. The four logos are bundled in assets/quatro/ (no TV-provided icons); any
+  other app the server lists falls back to its /icon/<id>. Sizes are in rem, with 1rem =
+  1/192 of the viewport width, so the 1920-wide design scales to any TV resolution.
+-->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { font-size: 0.5208333vw; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #07080c; color: #f8fafc;
+    font-family: "Open Sans", "Noto Sans", "Liberation Sans", "DejaVu Sans", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  [tabindex]:focus, button:focus { outline: none; }
+  #glow, .scrim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .scrim { background: linear-gradient(180deg, rgba(7,8,12,0) 55%, rgba(7,8,12,0.72) 100%); }
+  .wrap {
+    position: relative; width: 100%; height: 100%;
+    padding: 7.2rem 9.6rem 5.2rem;
+    display: flex; flex-direction: column;
+  }
+
+  /* Header */
+  .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .greeting { font-size: 2rem; font-weight: 600; letter-spacing: 0.22em; color: #e2e8f0; }
+  .clock-row { display: flex; align-items: center; margin-top: 1rem; }
+  .clock { font-size: 8.8rem; font-weight: 300; line-height: 1; letter-spacing: -0.02em; }
+  .divider { width: 0.2rem; height: 5.6rem; margin: 0 2.8rem; background: rgba(255,255,255,0.35); }
+  .date { font-size: 2.2rem; font-weight: 500; letter-spacing: 0.2em; color: #e2e8f0; }
+
+  /* Inputs as pills */
+  .inputs { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 96rem; padding-top: 3.4rem; }
+  .pill {
+    height: 6rem; padding: 0 2.8rem; margin: 0 0 1.6rem 1.6rem; border-radius: 3rem;
+    display: flex; align-items: center;
+    font-size: 2.2rem; font-weight: 600;
+    background: rgba(255,255,255,0.12); color: #f1f5f9;
+  }
+  .pill .sig { width: 1rem; height: 1rem; border-radius: 50%; margin-right: 1.2rem; background: #64748b; flex: none; }
+  .pill.signal .sig { background: #10b981; }
+  .pill.focus { background: #f8fafc; color: #0b0f17; box-shadow: 0 0 0 0.4rem rgba(255,255,255,0.35); }
+
+  .spacer { flex: 1; min-height: 0; }
+
+  /* Hero */
+  .hero { padding: 0 1.6rem 3.6rem; }
+  .title {
+    font-size: 10.4rem; font-weight: 600; line-height: 1.05; letter-spacing: -0.03em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sub { display: flex; align-items: center; white-space: pre; margin-top: 1.4rem; font-size: 2.6rem; font-weight: 500; color: #e2e8f0; }
+  .sub .dot { width: 1.2rem; height: 1.2rem; border-radius: 50%; margin-right: 1.4rem; background: #94a3b8; flex: none; }
+
+  /* Dock */
+  .dock {
+    display: flex; align-items: center;
+    padding: 2.4rem 1.4rem; border-radius: 4.8rem;
+    background: rgba(255,255,255,0.08);
+    box-shadow: inset 0 0 0 0.1rem rgba(255,255,255,0.12);
+    transition: opacity 0.2s;
+  }
+  .dock.stale { opacity: 0.6; }
+  .tile {
+    position: relative; height: 18.8rem; margin: 0 1rem; border-radius: 2.8rem;
+    flex: 1 1 0; max-width: 42rem; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #1a2030; color: #e2e8f0;
+    transition: transform 0.15s ease;
+  }
+  .tile.focus { transform: scale(1.08); box-shadow: 0 0 0 0.5rem #ffffff, 0 2.6rem 5rem rgba(0,0,0,0.55); z-index: 1; }
+  .tile.door { flex: none; width: 13.2rem; font-size: 1.8rem; font-weight: 600; }
+  .tile.door svg { width: 4.8rem; height: 4.8rem; margin-bottom: 1.6rem; }
+  .tile .logo { width: 84%; height: 60%; object-fit: contain; }
+  .tile.plex { background: linear-gradient(135deg, #060606 0%, #101010 60%, #262626 100%); }
+  .tile.youtube { background: #ffffff; }
+  .tile.globoplay { background: linear-gradient(135deg, #fb0234 0%, #fb1f2e 40%, #ff5a1f 75%, #ff8a00 100%); }
+  .tile.browser { background: #0b5fd0; }
+  .tile .app-icon { width: 7.2rem; height: 7.2rem; border-radius: 1.6rem; object-fit: contain; }
+  .tile .app-glyph {
+    width: 7.2rem; height: 7.2rem; border-radius: 1.6rem; background: #2a3346; color: #e2e8f0;
+    display: flex; align-items: center; justify-content: center; font-size: 3.4rem; font-weight: 600;
+  }
+  .tile .app-name {
+    width: 88%; margin-top: 1.4rem; text-align: center; font-size: 2rem; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .foot { display: flex; justify-content: space-between; white-space: pre; padding: 2.6rem 1.6rem 0; font-size: 1.8rem; font-weight: 500; color: #a3aec2; }
+  .foot .status { color: #fca5a5; }
+
+  .toast {
+    position: fixed; top: 4rem; left: 50%; transform: translateX(-50%);
+    background: #1b2635; color: #f8fafc; padding: 1.4rem 3rem; border-radius: 2.8rem;
+    font-size: 2rem; opacity: 0; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .tile, .dock { transition: none; } }
+</style>
+</head>
+<body>
+<div id="glow"></div>
+<div class="scrim"></div>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div id="greeting" class="greeting"></div>
+      <div class="clock-row">
+        <div id="clock" class="clock">--:--</div>
+        <div class="divider"></div>
+        <div id="date" class="date"></div>
+      </div>
+    </div>
+    <div id="inputs" class="inputs"></div>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="hero">
+    <div id="title" class="title"></div>
+    <div class="sub"><span id="heroDot" class="dot"></span><span id="heroSub"></span></div>
+  </div>
+
+  <div id="dock" class="dock"></div>
+
+  <div class="foot">
+    <span id="hint"></span>
+    <span id="statusTxt" class="status" role="status" aria-live="polite"></span>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+var CACHE_KEY = "alvidaa_cache_v1";
+var DEFAULT_HOST = "127.0.0.1:8765";     // used when opened via file://, or override with ?ws=host:port
+var HIDDEN_APP_IDS = ["vidaa-home"];
+var HIDDEN_APP_NAMES = ["home"];
+var BUSY_TIMEOUT = 6000;
+var NEUTRAL = "59,91,138";
+
+// Brand tiles, in dock order. `match` is tested against the lower-cased app name;
+// `title` is what the hero shows, whatever spelling the TV reports.
+var BRANDS = [
+  { key: "plex", title: "Plex", match: /plex/, logo: "plex.png", glow: "229,160,13", dot: "#e5a00d" },
+  { key: "youtube", title: "YouTube", match: /youtube/, logo: "youtube.png", glow: "224,20,20", dot: "#ff3b3b" },
+  { key: "globoplay", title: "Globoplay", match: /globoplay/, logo: "globoplay.png", glow: "240,65,42", dot: "#ff7a1a" },
+  { key: "browser", title: "Navegador", match: /browser|navegador|internet/, logo: "navegador.png", glow: "11,95,208", dot: "#4da3ff" }
+];
+var INSTALL_SVG = '<svg viewBox="0 0 48 48" fill="none" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M24 6V30M14 21L24 31L34 21M8 40H40"></path></svg>';
+var GEAR_SVG = '<svg viewBox="0 0 48 48" fill="none" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" aria-hidden="true">' +
+  '<circle cx="24" cy="24" r="12"></circle><circle cx="24" cy="24" r="4"></circle>' +
+  '<path d="M24 4V10M24 38V44M4 24H10M38 24H44M9.9 9.9L14.1 14.1M33.9 33.9L38.1 38.1M9.9 38.1L14.1 33.9M33.9 14.1L38.1 9.9"></path></svg>';
+
+var S = {
+  apps: [],
+  sources: [],
+  shortcuts: [],
+  list: [],            // dock entries: apps + shortcuts, brand tiles first, then { settings: true }
+  online: false,
+  statusMsg: "conectando…",
+  helloRetries: 0,
+  busy: false,
+  pending: null,       // { rid, kind, label }
+  zone: "dock",        // "inputs" | "dock"
+  idx: 0,
+  userInteracted: false,
+  serverInstalled: false,   // the server sees the "Home" app on the TV
+  installed: false          // installed from this page, this session
+};
+
+var ws = null;
+var wsRetry = 0;
+var toastTimer = null;
+var busyTimer = null;
+var reconnectTimer = null;
+var reqId = 0;
+var dockSig = null;
+
+var KEYMAP = { ArrowLeft: "left", ArrowUp: "up", ArrowRight: "right", ArrowDown: "down",
+               Enter: "ok", GoBack: "back", BrowserBack: "back" };
+var CODEMAP = { 37: "left", 38: "up", 39: "right", 40: "down", 13: "ok", 461: "back", 10009: "back" };
+
+function el(id) { return document.getElementById(id); }
+
+function showToast(msg) {
+  var t = el("toast");
+  t.textContent = msg;
+  t.className = "toast show";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.className = "toast"; }, 2400);
+}
+
+/* ---------- clock (aligned to the minute boundary) ---------- */
+function two(n) { return (n < 10 ? "0" : "") + n; }
+function updateClock() {
+  var d = new Date(), h = d.getHours();
+  var days = ["DOMINGO", "SEGUNDA-FEIRA", "TERÇA-FEIRA", "QUARTA-FEIRA", "QUINTA-FEIRA", "SEXTA-FEIRA", "SÁBADO"];
+  var mos = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"];
+  el("clock").textContent = two(h) + ":" + two(d.getMinutes());
+  el("date").textContent = days[d.getDay()] + ", " + d.getDate() + " DE " + mos[d.getMonth()];
+  el("greeting").textContent = h < 5 ? "BOA NOITE" : h < 12 ? "BOM DIA" : h < 18 ? "BOA TARDE" : "BOA NOITE";
+}
+function tickClock() {
+  updateClock();
+  setTimeout(tickClock, 60000 - (Date.now() % 60000) + 20);
+}
+
+/* ---------- helpers ---------- */
+function appIdOf(app) {
+  if (app.appId !== undefined && app.appId !== null) return app.appId;
+  if (app.id !== undefined && app.id !== null) return app.id;
+  return null;
+}
+
+function appKey(app) {
+  if (app.settings) return "settings";
+  if (app.install) return "install";
+  var aid = appIdOf(app);
+  return (app.shortcut ? "sc:" : "app:") + ((aid !== null) ? aid : app.name);
+}
+
+function brandOf(app) {
+  if (!app || app.settings || app.install) return null;
+  var nm = String(app.name || "").toLowerCase();
+  for (var i = 0; i < BRANDS.length; i++) if (BRANDS[i].match.test(nm)) return BRANDS[i];
+  return null;
+}
+
+function brandRank(app) {
+  var b = brandOf(app);
+  return b ? BRANDS.indexOf(b) : BRANDS.length;
+}
+
+// Only http(s) or same-origin absolute paths; blocks javascript:, data:, etc.
+function safeUrl(u) {
+  u = String(u || "").trim();
+  return /^(https?:\/\/|\/(?!\/))/i.test(u) ? u : null;
+}
+
+function focusedKey() {
+  return (S.zone === "dock" && S.list[S.idx]) ? appKey(S.list[S.idx]) : null;
+}
+
+function rebuildList() {
+  // Until the first key press, focus stays on the first tile as data arrives.
+  var prevKey = S.userInteracted ? focusedKey() : null;
+  var list = (S.apps || []).filter(function (app) {
+    if (!app) return false;
+    var nm = String(app.name || "").trim().toLowerCase();
+    var aid = appIdOf(app);
+    if (!nm && aid === null) return false;
+    if (aid !== null && HIDDEN_APP_IDS.indexOf(String(aid)) !== -1) return false;
+    return HIDDEN_APP_NAMES.indexOf(nm) === -1;
+  });
+  (S.shortcuts || []).forEach(function (sc) {
+    var url = sc && safeUrl(sc.url);
+    if (url) list.push({ name: sc.name, url: url, shortcut: true });
+  });
+  // Brand tiles first, in BRANDS order; everything else keeps the server's order.
+  S.list = list.map(function (app, i) { return { app: app, i: i, rank: brandRank(app) }; })
+    .sort(function (a, b) { return a.rank !== b.rank ? a.rank - b.rank : a.i - b.i; })
+    .map(function (x) { return x.app; });
+  S.list.push({ settings: true, name: "Ajustes" });
+  if (installVisible()) S.list.push({ install: true, name: "Instalar" });
+
+  if (prevKey !== null) {
+    for (var i = 0; i < S.list.length; i++) {
+      if (appKey(S.list[i]) === prevKey) { S.idx = i; break; }
+    }
+  }
+}
+
+function loadCache() {
+  try {
+    var c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (!c) return;
+    S.apps = c.apps || [];
+    S.sources = c.sources || [];
+    S.shortcuts = c.shortcuts || [];
+    S.serverInstalled = !!c.installed;
+  } catch (e) {}
+}
+
+function saveCache() {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({
+      apps: S.apps, sources: S.sources, shortcuts: S.shortcuts, installed: S.serverInstalled
+    }));
+  } catch (e) {}
+}
+
+function clampFocus() {
+  if (S.zone === "inputs" && !S.sources.length) { S.zone = "dock"; S.idx = 0; }
+  var n = S.zone === "inputs" ? S.sources.length : S.list.length;
+  S.idx = Math.max(0, Math.min(S.idx, n - 1));
+}
+
+/* ---------- rendering ---------- */
+function renderStatus() {
+  el("statusTxt").textContent = S.online ? "" : S.statusMsg;
+  el("dock").className = "dock" + (S.online ? "" : " stale");   // dim saved apps while offline
+}
+
+function renderHero() {
+  var title = "Início", sub = "", dot = "#94a3b8", glow = NEUTRAL;
+  if (S.zone === "inputs" && S.sources[S.idx]) {
+    var src = S.sources[S.idx];
+    title = src.name || src.id;
+    sub = (src.signal ? "Sinal detectado" : "Entrada") + "  ·  OK para trocar";
+    if (src.signal) { dot = "#10b981"; glow = "15,159,114"; }
+  } else if (S.list[S.idx]) {
+    var app = S.list[S.idx], b = brandOf(app);
+    if (app.settings) {
+      title = "Ajustes do launcher";
+      sub = "Apps, entradas e aparência  ·  OK para abrir";
+      dot = "#38bdf8";
+    } else if (app.install) {
+      title = "Instalar como app";
+      sub = "Adiciona esta Home aos apps da TV  ·  OK para instalar";
+      dot = "#a3e635";
+    } else {
+      title = (b && b.title) || app.name || "App";
+      sub = (app.shortcut ? "Atalho" : "App") + "  ·  OK para abrir";
+      if (b) { dot = b.dot; glow = b.glow; }
+    }
+  }
+  el("title").textContent = title;
+  el("heroSub").textContent = sub;
+  el("heroDot").style.background = dot;
+  el("glow").style.background = "radial-gradient(ellipse 61% 76% at 34% 50%, rgba(" + glow + ",0.8) 0%, rgba(" +
+    glow + ",0.33) 36%, rgba(7,8,12,0) 72%)";
+  el("hint").textContent = S.zone === "inputs"
+    ? "↓ Apps   ·   ← → Navegar   ·   OK para trocar"
+    : (S.sources.length ? "↑ Entradas   ·   " : "") + "← → Navegar   ·   OK para abrir";
+}
+
+function renderFocus() {
+  clampFocus();
+  var focusEl = null, i;
+  var inNodes = el("inputs").children;
+  for (i = 0; i < inNodes.length; i++) {
+    var src = S.sources[i];
+    var inF = S.zone === "inputs" && S.idx === i;
+    inNodes[i].className = "pill" + (src && src.signal ? " signal" : "") + (inF ? " focus" : "");
+    if (inF) focusEl = inNodes[i];
+  }
+  var nodes = el("dock").children;
+  for (i = 0; i < nodes.length; i++) {
+    var f = S.zone === "dock" && S.idx === i;
+    nodes[i].className = nodes[i].getAttribute("data-cls") + (f ? " focus" : "");
+    if (f) focusEl = nodes[i];
+  }
+  renderHero();
+  // keep real DOM focus in sync with logical focus (screen readers, no stray Tab target)
+  if (focusEl && document.activeElement !== focusEl) {
+    try { focusEl.focus({ preventScroll: true }); } catch (e) {}
+  }
+}
+
+function renderInputs() {
+  var inEl = el("inputs");
+  inEl.innerHTML = "";
+  S.sources.forEach(function (src, i) {
+    var name = src.name || src.id;
+    var d = document.createElement("div");
+    d.className = "pill" + (src.signal ? " signal" : "");
+    d.setAttribute("role", "button");
+    d.setAttribute("tabindex", "-1");
+    d.setAttribute("aria-label", name + (src.signal ? ", sinal detectado" : ""));
+    var sig = document.createElement("span");
+    sig.className = "sig";
+    var lbl = document.createElement("span");
+    lbl.textContent = name;
+    d.appendChild(sig);
+    d.appendChild(lbl);
+    d.onclick = function () { S.userInteracted = true; S.zone = "inputs"; S.idx = i; renderFocus(); activate(); };
+    inEl.appendChild(d);
+  });
+}
+
+function glyph(app) {
+  var g = document.createElement("div");
+  g.className = "app-glyph";
+  g.textContent = (app.name || "?").slice(0, 1).toUpperCase();
+  return g;
+}
+
+function renderDock() {
+  var sig = S.list.map(function (a) {
+    return appKey(a) + "|" + (a.name || "") + "|" + (a.icon || "");
+  }).join("\n");
+  if (sig === dockSig) return;      // nothing changed: don't rebuild (avoids icon flicker)
+  dockSig = sig;
+
+  var dock = el("dock");
+  dock.innerHTML = "";
+  S.list.forEach(function (app, i) {
+    var d = document.createElement("div"), b = brandOf(app), cls = "tile";
+    d.setAttribute("role", "button");
+    d.setAttribute("tabindex", "-1");
+    d.setAttribute("aria-label", app.install ? "Instalar como app" : (b && b.title) || app.name || "App");
+    if (app.settings || app.install) {
+      cls += " door";
+      d.innerHTML = app.install ? INSTALL_SVG : GEAR_SVG;
+      d.appendChild(document.createTextNode(app.name));
+    } else if (b) {
+      cls += " " + b.key;
+      var logo = document.createElement("img");
+      logo.className = "logo";
+      logo.src = "/next/assets/quatro/" + b.logo;
+      logo.alt = "";
+      d.appendChild(logo);
+    } else {
+      var aid = appIdOf(app);
+      var iconSrc = app.icon || (aid !== null ? "/icon/" + encodeURIComponent(aid) : "");
+      if (iconSrc) {
+        var img = document.createElement("img");
+        img.className = "app-icon";
+        img.src = iconSrc;
+        img.alt = "";
+        img.onerror = function () { if (img.parentNode) img.parentNode.replaceChild(glyph(app), img); };
+        d.appendChild(img);
+      } else {
+        d.appendChild(glyph(app));
+      }
+      var nm = document.createElement("div");
+      nm.className = "app-name";
+      nm.textContent = app.name || "App";
+      d.appendChild(nm);
+    }
+    d.className = cls;
+    d.setAttribute("data-cls", cls);
+    d.onclick = function () { S.userInteracted = true; S.zone = "dock"; S.idx = i; renderFocus(); activate(); };
+    dock.appendChild(d);
+  });
+}
+
+function render() {
+  renderStatus();
+  renderInputs();
+  renderDock();
+  renderFocus();
+}
+
+/* ---------- requests ---------- */
+function setBusy(p) {
+  clearTimeout(busyTimer);
+  S.pending = p;
+  S.busy = !!p;
+  if (p) {
+    busyTimer = setTimeout(function () {
+      S.pending = null; S.busy = false;
+      showToast("Sem resposta do servidor");
+    }, BUSY_TIMEOUT);
+  }
+}
+
+function request(kind, label, obj) {
+  if (!S.online || !ws || ws.readyState !== 1) { showToast("Servidor offline"); return false; }
+  var rid = ++reqId;
+  obj.rid = rid;
+  try { ws.send(JSON.stringify(obj)); } catch (e) { showToast("Servidor offline"); return false; }
+  setBusy({ rid: rid, kind: kind, label: label });
+  return true;
+}
+
+function activate() {
+  if (S.zone === "dock" && S.list[S.idx] && S.list[S.idx].settings) {   // works even while busy
+    location.href = "/settings.html";
+    return;
+  }
+  if (S.zone === "dock" && S.list[S.idx] && S.list[S.idx].install) {
+    installAsApp();
+    return;
+  }
+  if (S.busy) return;
+  if (S.zone === "inputs") {
+    var src = S.sources[S.idx];
+    if (!src) return;
+    var sname = src.name || src.id;
+    if (request("source", sname, { t: "source", name: sname, id: src.id })) {
+      showToast("Trocando para " + sname);
+    }
+    return;
+  }
+  var app = S.list[S.idx];
+  if (!app) return;
+  if (app.shortcut) {                          // url already validated in rebuildList
+    location.href = app.url;
+    return;
+  }
+  var aid = appIdOf(app);
+  var payload = { t: "launch", name: app.name };
+  if (aid !== null) payload.id = aid;
+  if (request("launch", app.name, payload)) {
+    showToast("Abrindo " + app.name);
+  }
+}
+
+/* ---------- install as a TV app ---------- */
+// Same entry the canvas launcher writes: one "Home" app whose URL is the server root, so
+// the installed tile follows whatever homeView the server is configured to serve.
+var APP_ENTRY_ID = "vidaa-home";
+var APP_URL = location.protocol + "//" + location.host + "/";
+
+function bridge() {
+  return { hiutils: typeof HiUtils_createRequest !== "undefined",
+           legacy: typeof Hisense_installApp !== "undefined" };
+}
+
+// Shown only in the TV browser, while the server does not see the app (?setup forces it).
+function installVisible() {
+  if (!/^https?:$/.test(location.protocol)) return false;
+  if (S.serverInstalled && !/[?&]setup/.test(location.search)) return false;
+  var b = bridge();
+  return (b.hiutils || b.legacy) && !S.installed;
+}
+
+function installDone(ok, failMsg) {
+  if (!ok) { showToast(failMsg); return; }
+  S.installed = true;
+  showToast("Instalado! Reinicie a TV e abra o app Home");
+  rebuildList();
+  renderDock();
+  renderFocus();
+}
+
+function installAsApp() {
+  var b = bridge(), icon = APP_URL + "icon.png";
+  try {
+    if (b.hiutils) {
+      var cur = HiUtils_createRequest("fileRead", { path: "websdk/Appinfo.json", mode: 6 });
+      var list = cur.ret ? JSON.parse(cur.msg) : { AppInfo: [] };
+      // Drop our previous entry and any stale "Home" pointing at another URL.
+      list.AppInfo = (list.AppInfo || []).filter(function (e) {
+        if (e.Id === APP_ENTRY_ID) return false;
+        return !((e.AppName === "Home" || e.Title === "Home") && e.URL !== APP_URL);
+      });
+      list.AppInfo.push({
+        Id: APP_ENTRY_ID, AppName: "Home", Title: "Home",
+        URL: APP_URL, StartCommand: APP_URL,
+        IconURL: icon, Icon_96: icon, Image: icon, Thumb: icon,
+        Type: "Browser", InstallTime: new Date().toISOString().split("T")[0],
+        RunTimes: 0, StoreType: "custom", PreInstall: false
+      });
+      var res = HiUtils_createRequest("fileWrite", {
+        path: "websdk/Appinfo.json", mode: 6, writedata: JSON.stringify(list)
+      });
+      installDone(!!res.ret, "Falha ao instalar: " + (res.msg || "?"));
+    } else if (b.legacy) {
+      Hisense_installApp(APP_ENTRY_ID, "Home", icon, icon, icon, APP_URL, "custom", function (r) {
+        installDone(r === 0 || r === "0", "Falha ao instalar (" + r + ")");
+      });
+    }
+  } catch (e) {
+    showToast("Erro ao instalar: " + e);
+  }
+}
+
+/* ---------- keyboard ---------- */
+function keyName(e) {
+  return KEYMAP[e.key] || CODEMAP[e.keyCode || e.which] || "";
+}
+
+function digitOf(e) {
+  if (/^[1-9]$/.test(e.key || "")) return +e.key;
+  var k = e.keyCode || e.which;
+  if (k >= 49 && k <= 57) return k - 48;
+  if (k >= 97 && k <= 105) return k - 96;
+  return 0;
+}
+
+document.addEventListener("keydown", function (e) {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;      // leave browser shortcuts alone
+  var name = keyName(e), digit = name ? 0 : digitOf(e);
+  if (!name && !digit) return;
+  e.preventDefault();
+  S.userInteracted = true;
+
+  if (digit) {
+    if (digit - 1 < S.list.length) { S.zone = "dock"; S.idx = digit - 1; renderFocus(); activate(); }
+    return;
+  }
+  var max = (S.zone === "inputs" ? S.sources.length : S.list.length) - 1;
+  if (name === "left") {
+    if (S.idx > 0) S.idx--;
+  } else if (name === "right") {
+    if (S.idx < max) S.idx++;
+  } else if (name === "up") {
+    if (S.zone === "dock" && S.sources.length) {
+      S.zone = "inputs";
+      S.idx = 0;
+      for (var i = 0; i < S.sources.length; i++) if (S.sources[i].signal) { S.idx = i; break; }
+    }
+  } else if (name === "down") {
+    if (S.zone === "inputs") { S.zone = "dock"; S.idx = 0; }
+  } else if (name === "ok") {
+    activate();
+    return;
+  } else if (name === "back") {
+    // never navigate away from the launcher; return focus to the first app
+    S.zone = "dock"; S.idx = 0;
+  }
+  renderFocus();
+});
+
+/* ---------- websocket ---------- */
+function wsHost() {
+  var m = location.search.match(/[?&]ws=([^&]+)/);
+  if (m) { try { return decodeURIComponent(m[1]); } catch (e) {} }
+  return location.host || DEFAULT_HOST;
+}
+
+function scheduleReconnect() {
+  clearTimeout(reconnectTimer);
+  var d = Math.min(8000, 1000 * Math.pow(2, wsRetry++));
+  reconnectTimer = setTimeout(connect, d);
+}
+
+function connect() {
+  var host = wsHost();
+  var proto = location.protocol === "https:" ? "wss://" : "ws://";
+  S.statusMsg = "conectando a " + host + "…";
+  renderStatus();
+  var sock;
+  try {
+    sock = ws = new WebSocket(proto + host + "/ws");
+  } catch (e) {
+    S.online = false;
+    S.statusMsg = "erro ao abrir a conexão";
+    renderStatus();
+    scheduleReconnect();
+    return;
+  }
+  sock.onopen = function () {
+    if (sock !== ws) return;
+    S.online = true; S.statusMsg = ""; wsRetry = 0; renderStatus();
+  };
+  sock.onmessage = function (ev) {
+    if (sock !== ws) return;
+    var m;
+    try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.t === "hello") {
+      S.serverInstalled = !!m.installed;
+      if (Array.isArray(m.apps)) S.apps = m.apps;
+      if (Array.isArray(m.shortcuts)) S.shortcuts = m.shortcuts;
+      if (Array.isArray(m.sources)) S.sources = m.sources;
+      setBusy(null);
+      saveCache();
+      rebuildList();
+      render();
+      if ((!Array.isArray(m.apps) || !m.apps.length) && S.helloRetries < 5) {
+        S.helloRetries++;
+        setTimeout(function () { if (sock === ws) try { sock.close(); } catch (e) {} }, 1500);
+      } else {
+        S.helloRetries = 0;
+      }
+    } else if (m.t === "sources") {
+      if (Array.isArray(m.sources)) S.sources = m.sources;
+      saveCache();
+      renderInputs();            // dock untouched: no icon reloads
+      renderFocus();
+    } else if (m.t === "apps") {
+      if (Array.isArray(m.apps)) S.apps = m.apps;
+      if (Array.isArray(m.shortcuts)) S.shortcuts = m.shortcuts;
+      saveCache();
+      rebuildList();             // keeps focus on the same app by key
+      renderDock();
+      renderFocus();
+    } else if (typeof m.ok === "boolean" && S.pending) {
+      if (m.rid !== undefined && m.rid !== S.pending.rid) return;   // reply to a different request
+      var p = S.pending;
+      setBusy(null);
+      if (!m.ok) showToast(m.error || "Não foi possível abrir");
+      else if (p.kind === "source") showToast("Trocado para " + p.label);
+    }
+  };
+  sock.onclose = function () {
+    if (sock !== ws) return;
+    S.online = false;
+    setBusy(null);
+    S.statusMsg = "sem conexão com o servidor";
+    renderStatus();
+    scheduleReconnect();
+  };
+  sock.onerror = function () {
+    if (sock !== ws) return;
+    try { sock.close(); } catch (e) {}
+  };
+}
+
+tickClock();
+loadCache();
+rebuildList();
+render();
+connect();
+</script>
+</body>
+</html>

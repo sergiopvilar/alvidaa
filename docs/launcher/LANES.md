@@ -53,6 +53,8 @@ and [LAUNCHER_V2.md](LAUNCHER_V2.md).
     remote-navigable `/settings.html` gear)
   - `"minimal"` → `launcher/next/minimal.html` (flat matte-dark, low-allocation
     D-pad UI)
+  - `"quatro"` → `launcher/next/quatro.html` (pt-BR four-app dock with bundled
+    Plex, YouTube, Globoplay and browser tiles)
   - `"canvas"` → `launcher/index.html` (1920×1080 single-canvas layout)
   - `"arcglass"` → `launcher/arcglass/index.html` (wallpaper-backed 6-app dock)
 - **TV installation:** the TV gets one installed web app ("Home", `vidaa-home`)

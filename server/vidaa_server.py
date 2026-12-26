@@ -218,6 +218,7 @@ def save_tokens(t):
 HOME_VIEWS = {
     "next": "/next/app.html",
     "minimal": "/next/minimal.html",
+    "quatro": "/next/quatro.html",
     "canvas": "/index.html",
     "arcglass": "/arcglass/index.html",
 }

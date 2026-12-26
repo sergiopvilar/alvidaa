@@ -28,6 +28,7 @@ class HomeViewRoutingTests(unittest.TestCase):
         for name, expected in (
             ("next", "/next/app.html"),
             ("minimal", "/next/minimal.html"),
+            ("quatro", "/next/quatro.html"),
             ("canvas", "/index.html"),
             ("arcglass", "/arcglass/index.html"),
             ("MINIMAL", "/next/minimal.html"),
