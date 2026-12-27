@@ -519,6 +519,7 @@ FALLBACK_APPS = [
     {"appId": "3",   "name": "YouTube",   "url": "youtube",                                 "storeType": 98},
     {"appId": "338", "name": "GloboPlay", "url": "https://tv.globoplay.com.br/r/index.html", "storeType": 99},
     {"appId": "16",  "name": "TV Browser","url": "browser",                                 "storeType": 100},
+    {"appId": "vidaa-home", "name": "Home", "url": "http://192.168.68.114:8765/", "urlType": "1", "storeType": "custom"},
 ]
 
 
