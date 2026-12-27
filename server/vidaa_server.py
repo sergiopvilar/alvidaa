@@ -552,10 +552,12 @@ class TVBridge:
         self.c.on_connect = self._on_connect
         self.c.on_message = self._on_message
         self.c.on_disconnect = self._on_disconnect
+        self.c.reconnect_delay_set(min_delay=1, max_delay=20)
         self.last_launch = 0.0
         self.bounce_lock = threading.Lock()
         self.apps_at = 0.0
         self._recovering = False
+        self._watchdog_started = False
 
     def _identity(self):
         """Who the broker thinks we are — the first thing to check on a reject."""
@@ -631,6 +633,9 @@ class TVBridge:
     def connect(self, timeout=10):
         self.c.connect(self.host, MQTT_PORT)
         self.c.loop_start()
+        if not self._watchdog_started:
+            self._watchdog_started = True
+            threading.Thread(target=self._watchdog, daemon=True).start()
         if not self.connected.wait(timeout):
             # try one token refresh before giving up
             if self.session and refresh_tokens():
@@ -662,6 +667,18 @@ class TVBridge:
             print(f"auth recovery failed: {e}", flush=True)
         finally:
             self._recovering = False
+
+    def _watchdog(self):
+        """Mantém a sessão MQTT viva. O paho reconecta quedas curtas sozinho;
+        isto cobre o que ele não cobre — token expirado depois de uma queda
+        longa, ou a TV ainda segurando a sessão velha logo após trocar o
+        container. Parado enquanto conectado; quando cai, força refresh de
+        token + reconexão."""
+        while True:
+            time.sleep(20)
+            if self.connected.is_set() or not self.session or self._recovering:
+                continue
+            threading.Thread(target=self._recover_auth, daemon=True).start()
 
     def disconnect(self):
         try:
@@ -793,8 +810,23 @@ class TVBridge:
             return {"ok": False, "error": f"app não encontrado: {name}"}
         return self.launch_app(app)
 
+    def _home_payload(self, app):
+        """Payload de launchapp para o Home, forçado para a URL própria do
+        servidor (serverUrl) quando configurada — a URL gravada no tile da TV
+        pode estar velha (ex.: o host antigo depois de mover o server pro NAS)."""
+        payload = {k: app[k] for k in ("appId", "name", "url", "urlType", "storeType") if k in app}
+        try:
+            _, home_url, _ = configured_server_urls()
+        except ValueError:
+            return payload
+        payload["url"], payload["urlType"], payload["storeType"] = home_url, "1", "custom"
+        return payload
+
     def launch_app(self, app):
-        self.call("ui_service", "launchapp", {k: app[k] for k in ("appId", "name", "url", "urlType", "storeType") if k in app})
+        if str(app.get("appId")) == "vidaa-home":
+            self.call("ui_service", "launchapp", self._home_payload(app))
+        else:
+            self.call("ui_service", "launchapp", {k: app[k] for k in ("appId", "name", "url", "urlType", "storeType") if k in app})
         return {"ok": True, "launched": app.get("name")}
 
     def source(self, sid):
@@ -890,6 +922,14 @@ class TVBridge:
         if app is None:
             app = next((a for a in apps if a.get("name", "").lower() == name.lower()), None)
         if app is None:
+            try:
+                _, home_url, _ = configured_server_urls()
+                self.call("ui_service", "launchapp",
+                          {"appId": "vidaa-home", "name": "Home",
+                           "url": home_url, "urlType": "1", "storeType": "custom"})
+                return {"ok": True, "launched": "Home", "url": home_url}
+            except ValueError:
+                pass
             cfg = load_config()
             lurl = cfg.get("launcherUrl")
             if lurl:
@@ -902,8 +942,9 @@ class TVBridge:
                 self.call("ui_service", "launchapp", {k: tvb[k] for k in ("appId", "name", "url", "urlType", "storeType") if k in tvb})
                 return {"ok": True, "launched": tvb.get("name"), "url": tvb.get("url")}
             return {"ok": False, "error": "app do launcher não encontrado na lista"}
-        self.call("ui_service", "launchapp", {k: app[k] for k in ("appId", "name", "url", "urlType", "storeType") if k in app})
-        return {"ok": True, "launched": app.get("name"), "url": app.get("url")}
+        pl = self._home_payload(app)
+        self.call("ui_service", "launchapp", pl)
+        return {"ok": True, "launched": app.get("name"), "url": pl.get("url")}
 
     # ---- home watcher: the de-facto default launcher
 
