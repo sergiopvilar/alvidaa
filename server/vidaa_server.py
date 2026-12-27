@@ -1182,6 +1182,30 @@ class Handler(SimpleHTTPRequestHandler):
             if app_id:
                 return self._json(self.bridge.launch_by_id(str(app_id)))
             return self._json(self.bridge.launch(q.get("name", "")))
+        if u.path == "/api/power":
+            # Desliga (standby) via tecla de power na sessão MQTT pareada.
+            # IMPORTANTE: em modelos VIDAA testados (findings 00, 55U67LEVS) o
+            # sendkey foi IGNORADO pela TV; aqui vai pela sessão viva do servidor
+            # (rota que o CLI não tinha). Pode funcionar ou não — confirme na TV.
+            # Variantes para teste: ?service=remote_service, ?key=POWER, ?keycode=116
+            if not mqtt_connected(self.bridge):
+                return self._json({"ok": False, "error":
+                    "sem sessão MQTT ativa com a TV (ligue a TV e confira /api/status)"}, 503)
+            service = q.get("service", "ui_service")
+            action = q.get("action", "sendkey")
+            keycode = q.get("keycode")
+            if keycode:
+                try:
+                    payload = {"keycode": int(keycode)}
+                except ValueError:
+                    return self._json({"ok": False, "error": "keycode deve ser inteiro"}, 400)
+            else:
+                payload = {"key": q.get("key", "KEY_POWER")}
+            self.bridge.call(service, action, payload)
+            return self._json({"ok": True,
+                "sent": {"topic": f"/remoteapp/tv/{service}/{self.bridge.device}/actions/{action}",
+                         "payload": payload},
+                "note": "comando enviado pela sessao pareada; em modelos VIDAA testados o sendkey foi ignorado — confirme olhando a TV"})
         if u.path == "/api/source":
             return self._json(self.bridge.source(q.get("id", "")))
         if u.path == "/api/recon":
