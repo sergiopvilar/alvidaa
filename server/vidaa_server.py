@@ -519,7 +519,6 @@ FALLBACK_APPS = [
     {"appId": "3",   "name": "YouTube",   "url": "youtube",                                 "storeType": 98},
     {"appId": "338", "name": "GloboPlay", "url": "https://tv.globoplay.com.br/r/index.html", "storeType": 99},
     {"appId": "16",  "name": "TV Browser","url": "browser",                                 "storeType": 100},
-    {"appId": "vidaa-home", "name": "Home", "url": "http://192.168.68.114:8765/", "urlType": "1", "storeType": "custom"},
 ]
 
 
@@ -793,6 +792,8 @@ class TVBridge:
         return out
 
     def launch_by_id(self, app_id):
+        if str(app_id) == "vidaa-home":
+            return self.launch_home()
         for app in self.apps_list():
             if app_id and app.get("appId") is not None and str(app["appId"]) == app_id:
                 return self.launch_app(app)
@@ -803,6 +804,8 @@ class TVBridge:
 
     def launch(self, name):
         want = name.strip().lower()
+        if want == "home":
+            return self.launch_home()
         app = next((a for a in self.apps_list() if a.get("name", "").lower() == want), None)
         if app is None:
             app = next((a for a in self.apps_list() if want in a.get("name", "").lower()), None)
@@ -843,8 +846,14 @@ class TVBridge:
                "shortcuts": [sc for sc in cfg.get("shortcuts", [])
                              if sc.get("name") and sc.get("url")]}
         try:
-            apps_raw = self.apps_list()
-            out["installed"] = any(a.get("appId") == "vidaa-home" for a in apps_raw) or bool(cfg.get("installed", False))
+            self.apps_list()
+            # Só a lista AO VIVO da TV diz se o tile Home existe: o fallback e o
+            # flag salvo ficam velhos quando o tile é removido, e escondiam o
+            # botão "Instalar" da home. O flag só vale sem lista ao vivo.
+            if self.apps:
+                out["installed"] = any(a.get("appId") == "vidaa-home" for a in self.apps)
+            else:
+                out["installed"] = bool(cfg.get("installed", False))
         except Exception as e:
             out["installed"], out["apps"], out["apps_error"] = bool(cfg.get("installed", False)), None, str(e)
         try:
